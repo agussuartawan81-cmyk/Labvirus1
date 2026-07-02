@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab Maya - Virus & Peranannya (Fase E)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        labdark: '#0f172a',
+                        labcard: '#1e293b',
+                        labaccent: '#06b6d4',
+                        virusred: '#f43f5e',
+                        virusgreen: '#10b981',
+                        virusyellow: '#fbbf24'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for theoretical text if needed */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #06b6d4;
+        }
+        /* No scroll on main body to maintain 16:9 full screen feel */
+        body {
+            overflow: hidden;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-labdark text-slate-100 font-sans h-screen w-screen flex flex-col justify-between p-3 select-none relative">
+
+    <!-- AUDIO MANAGER SCRIPT -->
+    <script>
+        // Web Audio API Sound Generator
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.1) {
+                if (this.muted) return;
+                this.init();
+                try {
+                    let osc = this.ctx.createOscillator();
+                    let gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) { console.log("Audio play blocked/failed", e); }
+            }
+            click() { this.playTone(600, 'sine', 0.1, 0.15); }
+            success() { 
+                this.playTone(523.25, 'sine', 0.15, 0.1); // C5
+                setTimeout(() => this.playTone(659.25, 'sine', 0.15, 0.1), 100); // E5
+                setTimeout(() => this.playTone(783.99, 'sine', 0.3, 0.15), 200); // G5
+            }
+            error() {
+                this.playTone(180, 'sawtooth', 0.3, 0.15);
+            }
+            reset() {
+                this.playTone(400, 'sine', 0.1, 0.1);
+                setTimeout(() => this.playTone(300, 'sine', 0.1, 0.1), 80);
+                setTimeout(() => this.playTone(200, 'sine', 0.2, 0.1), 160);
+            }
+            infect() {
+                this.playTone(90, 'triangle', 0.15, 0.25);
+            }
+            startup() {
+                this.init();
+                let base = 220; // A3
+                this.playTone(base, 'triangle', 0.2, 0.15);
+                setTimeout(() => this.playTone(base * 1.25, 'triangle', 0.2, 0.15), 100); // C#4
+                setTimeout(() => this.playTone(base * 1.5, 'triangle', 0.2, 0.15), 200);  // E4
+                setTimeout(() => this.playTone(base * 2, 'sine', 0.6, 0.25), 300);      // A4
+            }
+            loadedNotify() {
+                this.init();
+                this.playTone(587.33, 'sine', 0.15, 0.1); // D5
+                setTimeout(() => this.playTone(880, 'sine', 0.3, 0.15), 120); // A5
+            }
+        }
+        const sfx = new SoundFX();
+    </script>
+
+    <!-- SPLASH SCREEN / LOADING OVERLAY -->
+    <div id="splash-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 transition-all duration-1000 ease-out">
+        <!-- Background Image with Overlay -->
+        <div class="absolute inset-0 bg-cover bg-center opacity-40 filter blur-[2px]" style="background-image: url('1000004215.png');"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-900/40"></div>
+        
+        <!-- Splash Content Container -->
+        <div class="relative z-10 max-w-4xl w-full px-6 flex flex-col items-center justify-center text-center space-y-8">
+            <!-- Framed Small Poster / Title Indicator -->
+            <div class="border-2 border-labaccent/30 rounded-2xl p-1 bg-slate-900/80 shadow-2xl max-w-2xl overflow-hidden transform scale-95 md:scale-100 transition-transform duration-700">
+                <img src="1000004215.png" alt="Materi Virus" class="rounded-xl w-full object-cover">
+            </div>
+
+            <!-- Loading / Start Controller -->
+            <div class="w-full max-w-md flex flex-col items-center">
+                <!-- Progress Loading Bar -->
+                <div id="loader-container" class="w-full space-y-2">
+                    <div class="flex justify-between items-center px-1 text-xs text-labaccent font-mono">
+                        <span class="animate-pulse">MENYIAPKAN INSTALASI LAB MAYA...</span>
+                        <span id="load-pct">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                        <div id="load-bar" class="h-full bg-gradient-to-r from-labaccent to-emerald-400 w-0 transition-all duration-100 ease-out"></div>
+                    </div>
+                </div>
+
+                <!-- START BUTTON (Initially Hidden, appears after loaded) -->
+                <button id="start-btn" onclick="exitSplash()" class="hidden transform translate-y-4 opacity-0 px-8 py-3 bg-gradient-to-r from-labaccent to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 text-sm font-black tracking-widest rounded-xl shadow-[0_0_25px_rgba(6,182,212,0.4)] hover:shadow-[0_0_35px_rgba(6,182,212,0.6)] transition-all duration-500 ease-out animate-bounce flex items-center space-x-2">
+                    <span>MASUK LAB VIRUS</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER BAR -->
+    <header class="bg-labcard border border-slate-700/60 rounded-xl p-3 flex justify-between items-center shadow-lg h-16">
+        <div class="flex items-center space-x-3">
+            <div class="p-2 bg-labaccent/20 rounded-lg border border-labaccent/40 animate-pulse">
+                <!-- Inline Microscope/Virus SVG Icon -->
+                <svg class="w-6 h-6 text-labaccent" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-labaccent to-emerald-400">LAB MAYA INTERAKTIF: VIRUS</h1>
+                <p class="text-[10px] text-slate-400">Fase E (Kelas X) • Virus & Peranannya Bagi Manusia</p>
+            </div>
+        </div>
+
+        <!-- TABS CONTAINER -->
+        <nav class="flex space-x-1 bg-slate-900/60 p-1 rounded-lg border border-slate-700/50">
+            <button onclick="switchTab('teori')" id="tab-teori" class="px-4 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 bg-labaccent text-slate-950 shadow-md">
+                📖 Teori
+            </button>
+            <button onclick="switchTab('prosedur')" id="tab-prosedur" class="px-4 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 text-slate-400 hover:text-slate-100">
+                📋 Prosedur
+            </button>
+            <button onclick="switchTab('simulasi')" id="tab-simulasi" class="px-4 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 text-slate-400 hover:text-slate-100">
+                🔬 Simulasi
+            </button>
+            <button onclick="switchTab('lkpd')" id="tab-lkpd" class="px-4 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 text-slate-400 hover:text-slate-100">
+                ✍️ LKPD
+            </button>
+            <button onclick="switchTab('pengembang')" id="tab-pengembang" class="px-4 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 text-slate-400 hover:text-slate-100">
+                🛠️ Pengembang
+            </button>
+        </nav>
+
+        <!-- SOUND CONTROLLER -->
+        <div class="flex items-center space-x-3">
+            <button onclick="toggleMute()" id="mute-btn" class="p-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg transition-colors" title="Toggle Suara">
+                <svg id="sound-icon" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                </svg>
+            </button>
+            <button onclick="resetAll()" class="px-3.5 py-2 bg-virusred/20 hover:bg-virusred/30 border border-virusred/40 rounded-lg text-xs font-bold text-virusred transition-all flex items-center space-x-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17"></path>
+                </svg>
+                <span>RESET LAB</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN WORKING AREA -->
+    <main class="flex-grow my-3 bg-slate-900/40 border border-slate-800 rounded-xl relative overflow-hidden flex flex-col justify-between p-4" style="height: calc(100vh - 120px);">
+        
+        <!-- 1. TAB TEORI -->
+        <div id="content-teori" class="tab-content h-full flex flex-col justify-between">
+            <div class="grid grid-cols-12 gap-4 h-full">
+                <!-- Left Nav for Sub-Teori -->
+                <div class="col-span-3 flex flex-col space-y-2 bg-slate-800/40 p-2.5 rounded-lg border border-slate-700/40 h-full justify-center">
+                    <button onclick="switchTeoriSubTab('struktur')" id="btn-t-struktur" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold bg-labaccent text-slate-950 transition-all border border-labaccent/20">🧬 1. Struktur Virus</button>
+                    <button onclick="switchTeoriSubTab('hidup')" id="btn-t-hidup" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition-all border border-transparent">🔄 2. Siklus Reproduksi</button>
+                    <button onclick="switchTeoriSubTab('peran')" id="btn-t-peran" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition-all border border-transparent">⚖️ 3. Peran (Baik & Buruk)</button>
+                    <button onclick="switchTeoriSubTab('vaksin')" id="btn-t-vaksin" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition-all border border-transparent">🛡️ 4. Solusi & Vaksinasi</button>
+                </div>
+
+                <!-- Right View Panel -->
+                <div class="col-span-9 bg-slate-850 p-4 rounded-lg border border-slate-800 flex flex-col justify-between h-full custom-scrollbar overflow-y-auto">
+                    <!-- SUB-TAB: STRUKTUR -->
+                    <div id="sub-teori-struktur" class="teori-sub-content space-y-3">
+                        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                            <h2 class="text-base font-bold text-labaccent">Anatomi & Karakteristik Virus</h2>
+                            <span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">Biologi - Fase E</span>
+                        </div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            Virus bukanlah sel (aseluler). Mereka tidak memiliki membran sel, sitoplasma, maupun organel. Virus berukuran sangat kecil (20 - 400 nm) dan hanya dapat bereplikasi di dalam sel inang hidup (parasit intraseluler obligat).
+                        </p>
+                        <div class="grid grid-cols-3 gap-3 pt-1">
+                            <div class="bg-slate-800/80 p-2.5 rounded border border-slate-700/50">
+                                <h4 class="text-xs font-bold text-emerald-400 mb-1">1. Asam Nukleat</h4>
+                                <p class="text-[11px] text-slate-400">Hanya memiliki satu jenis materi genetik: <strong>DNA</strong> atau <strong>RNA</strong> saja. Berfungsi sebagai penyimpan kode genetik replikasi.</p>
+                            </div>
+                            <div class="bg-slate-800/80 p-2.5 rounded border border-slate-700/50">
+                                <h4 class="text-xs font-bold text-emerald-400 mb-1">2. Kapsid</h4>
+                                <p class="text-[11px] text-slate-400">Selubung protein pelindung materi genetik. Tersusun atas unit-unit protein kecil bernama <strong>kapsomer</strong>.</p>
+                            </div>
+                            <div class="bg-slate-800/80 p-2.5 rounded border border-slate-700/50">
+                                <h4 class="text-xs font-bold text-emerald-400 mb-1">3. Selubung Ekstra</h4>
+                                <p class="text-[11px] text-slate-400">Beberapa virus (seperti Influenza & Coronavirus) memiliki membran lipoprotein tambahan dengan protein duri (*spike*) untuk menempel.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB: HIDUP -->
+                    <div id="sub-teori-hidup" class="teori-sub-content hidden space-y-3">
+                        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                            <h2 class="text-base font-bold text-labaccent">Dua Siklus Reproduksi Virus</h2>
+                            <span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">Litik vs Lisogenik</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-slate-800/50 p-3 rounded-lg border border-red-500/20">
+                                <h3 class="text-xs font-bold text-red-400 flex items-center mb-1">⚡ Siklus Litik (Destruktif)</h3>
+                                <p class="text-[11px] text-slate-300 mb-2">Virus langsung mengambil alih metabolisme sel inang, memperbanyak diri, lalu memecahkan (*lisis*) sel inang hingga mati.</p>
+                                <ol class="text-[10px] text-slate-400 list-decimal pl-4 space-y-1">
+                                    <li><strong>Adsorpsi:</strong> Penempelan virus pada inang.</li>
+                                    <li><strong>Penetrasi:</strong> Injeksi materi genetik ke sel.</li>
+                                    <li><strong>Sintesis:</strong> Pembuatan komponen tubuh baru.</li>
+                                    <li><strong>Perakitan:</strong> Penyusunan tubuh virus lengkap.</li>
+                                    <li><strong>Lisis:</strong> Sel pecah & virus baru keluar.</li>
+                                </ol>
+                            </div>
+                            <div class="bg-slate-800/50 p-3 rounded-lg border border-blue-500/20">
+                                <h3 class="text-xs font-bold text-blue-400 flex items-center mb-1">⏳ Siklus Lisogenik (Laten)</h3>
+                                <p class="text-[11px] text-slate-300 mb-2">Materi genetik virus menyisip ke DNA sel inang membentuk <strong>profag</strong>. Virus bereplikasi aman tanpa merusak sel, mengikuti pembelahan sel.</p>
+                                <ol class="text-[10px] text-slate-400 list-decimal pl-4 space-y-1">
+                                    <li><strong>Adsorpsi & Penetrasi:</strong> Sama seperti litik.</li>
+                                    <li><strong>Penggabungan:</strong> DNA virus menyatu ke DNA inang.</li>
+                                    <li><strong>Pembelahan:</strong> Sel membelah, membawa DNA profag.</li>
+                                    <li><strong>Pemicuan:</strong> Stres lingkungan dapat memaksa profag keluar dan masuk ke siklus Litik.</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB: PERAN -->
+                    <div id="sub-teori-peran" class="teori-sub-content hidden space-y-3">
+                        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                            <h2 class="text-base font-bold text-labaccent">Peranan Virus dalam Kehidupan</h2>
+                            <span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">Dampak Ganda</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-slate-800/50 p-3 rounded-lg border border-emerald-500/20">
+                                <h3 class="text-xs font-bold text-emerald-400 mb-1.5">🟢 Peran Menguntungkan (Bioteknologi)</h3>
+                                <ul class="text-[11px] text-slate-300 space-y-1.5 list-disc pl-4">
+                                    <li><strong>Pembuatan Vaksin:</strong> Menggunakan virus lemah/mati untuk melatih sistem imun tubuh.</li>
+                                    <li><strong>Terapi Gen:</strong> Virus sebagai kurir (vektor) untuk menyisipkan gen sehat ke pasien penyakit genetik.</li>
+                                    <li><strong>Bakteriofag pembasmi hama:</strong> Mengendalikan bakteri patogen pada tanaman secara biologis.</li>
+                                </ul>
+                            </div>
+                            <div class="bg-slate-800/50 p-3 rounded-lg border border-red-500/20">
+                                <h3 class="text-xs font-bold text-red-400 mb-1.5">🔴 Peran Merugikan (Penyakit)</h3>
+                                <ul class="text-[11px] text-slate-300 space-y-1.5 list-disc pl-4">
+                                    <li><strong>Manusia:</strong> COVID-19, Influenza, DBD, HIV/AIDS, Polio, dan Cacar Air.</li>
+                                    <li><strong>Hewan:</strong> Rabies (anjing/kucing), Flu Burung (unggas), PMK (sapi/kerbau).</li>
+                                    <li><strong>Tumbuhan:</strong> TMV (Tembakau), Tungro (Padi), Virus Mosaik (Mentimun).</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB: VAKSIN -->
+                    <div id="sub-teori-vaksin" class="teori-sub-content hidden space-y-3">
+                        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                            <h2 class="text-base font-bold text-labaccent">Pencegahan Penyebaran & Peran Vaksin</h2>
+                            <span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">Herd Immunity</span>
+                        </div>
+                        <p class="text-xs text-slate-300">
+                            Karena virus tidak memiliki metabolisme mandiri, antibiotik <strong>tidak berguna</strong> terhadap virus. Pencegahan terbaik adalah melalui vaksinasi dan penerapan protokol kesehatan.
+                        </p>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="bg-slate-800/60 p-2.5 rounded text-center">
+                                <span class="text-xl">🛡️</span>
+                                <h4 class="text-xs font-bold text-labaccent mt-1">Imunitas Kelompok</h4>
+                                <p class="text-[10px] text-slate-400">Bila mayoritas populasi (~80%+) divaksin, mata rantai penularan putus, melindungi mereka yang belum divaksin.</p>
+                            </div>
+                            <div class="bg-slate-800/60 p-2.5 rounded text-center">
+                                <span class="text-xl">😷</span>
+                                <h4 class="text-xs font-bold text-labaccent mt-1">Protokol Fisik</h4>
+                                <p class="text-[10px] text-slate-400">Penggunaan masker dan pembatasan jarak menghalangi droplet bermuatan virus menyebar secara aerosol.</p>
+                            </div>
+                            <div class="bg-slate-800/60 p-2.5 rounded text-center">
+                                <span class="text-xl">🧴</span>
+                                <h4 class="text-xs font-bold text-labaccent mt-1">Sanitasi & Sabun</h4>
+                                <p class="text-[10px] text-slate-400">Sabun memecah selubung lemak (envelope) dari virus seperti SARS-CoV-2 secara kimiawi, melumpuhkannya seketika.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. TAB PROSEDUR -->
+        <div id="content-prosedur" class="tab-content hidden h-full flex flex-col justify-between">
+            <div class="bg-slate-850 p-4 rounded-lg border border-slate-800 h-full flex flex-col justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-labaccent border-b border-slate-700 pb-2 mb-3">📋 Panduan Praktikum Virtual</h2>
+                    <p class="text-xs text-slate-300 mb-4">
+                        Ikuti langkah berikut untuk mengeksplorasi struktur virus dan menguji efektivitas intervensi penanganan wabah di modul simulasi.
+                    </p>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-slate-800/40 p-3.5 rounded-lg border border-slate-700/60">
+                            <h3 class="text-xs font-bold text-emerald-400 mb-2">Aktivitas 1: Kuis Struktur Virus</h3>
+                            <ul class="text-[11px] text-slate-300 space-y-2 list-decimal pl-4">
+                                <li>Masuk ke Tab <strong>Simulasi</strong>, pilih bagian <strong>"1. Struktur Virus"</strong>.</li>
+                                <li>Perhatikan model visual Bakteriofag yang ditampilkan.</li>
+                                <li>Klik salah satu bagian anatomi pada tombol pilihan di sisi kanan.</li>
+                                <li>Cocokkan dengan nama struktur yang tepat sesuai penjelasan di bagian Teori.</li>
+                                <li>Pastikan semua jawaban Anda benar sebelum berpindah bagian simulasi berikutnya.</li>
+                            </ul>
+                        </div>
+                        <div class="bg-slate-800/40 p-3.5 rounded-lg border border-slate-700/60">
+                            <h3 class="text-xs font-bold text-emerald-400 mb-2">Aktivitas 2: Eksperimen Penyebaran Virus</h3>
+                            <ul class="text-[11px] text-slate-300 space-y-2 list-decimal pl-4">
+                                <li>Pilih tab <strong>Simulasi</strong> bagian <strong>"2. Dinamika Populasi"</strong>.</li>
+                                <li>Tentukan <strong>Tingkat Vaksinasi</strong> dan <strong>Kepatuhan Masker</strong> menggunakan slider geser.</li>
+                                <li>Pilih <strong>Jenis Virus</strong> (Flu, Ebola, atau Campak) dengan karakter transmisi berbeda.</li>
+                                <li>Klik <strong>"Mulai Simulasi"</strong> untuk menjalankan visualisasi penularan pada populasi.</li>
+                                <li>Amati grafik dinamika untuk menjawab LKPD. Catat berapa persentase herd immunity yang tercapai!</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-labaccent/10 p-2.5 rounded border border-labaccent/30 flex items-center space-x-2">
+                    <span class="text-sm">💡</span>
+                    <p class="text-[10px] text-labaccent"><strong>Tips Penelitian:</strong> Cobalah set tingkat vaksinasi ke 90% dan kepatuhan masker ke 80%, lalu amati apakah kurva penularan berhasil melandai dengan cepat.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. TAB SIMULASI (MAIN INTERACTION) -->
+        <div id="content-simulasi" class="tab-content hidden h-full flex flex-col justify-between">
+            <!-- Sub tabs within Simulation -->
+            <div class="flex space-x-2 border-b border-slate-800 pb-2 mb-2">
+                <button onclick="switchSimSubTab('struktur')" id="btn-s-struktur" class="px-3 py-1 bg-labaccent text-slate-950 text-xs font-bold rounded-md transition-all">1. Struktur Virus (Kuis Anatomi)</button>
+                <button onclick="switchSimSubTab('epidemi')" id="btn-s-epidemi" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-md transition-all">2. Simulasi Wabah & Imunitas Kelompok</button>
+            </div>
+
+            <!-- WORKSPACE PANEL FOR SIMULATORS -->
+            <div class="flex-grow relative" style="height: calc(100% - 35px);">
+                
+                <!-- SIMULATOR A: STRUKTUR VIRUS -->
+                <div id="sim-struktur" class="sim-sub-content h-full grid grid-cols-12 gap-3">
+                    <!-- Left: Interactive Drawing of Bacteriophage -->
+                    <div class="col-span-5 bg-slate-850 rounded-lg border border-slate-800 p-3 flex flex-col justify-between h-full relative">
+                        <div class="text-center">
+                            <h3 class="text-xs font-bold text-slate-400">MODEL STRUKTUR VIRUS (BAKTERIOFAG)</h3>
+                        </div>
+                        
+                        <!-- Bacteriophage SVG Diagram with Highlightable Sections -->
+                        <div class="flex-grow flex justify-center items-center py-2 relative">
+                            <svg class="w-full max-h-[220px]" viewBox="0 0 200 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <!-- Kapsid (Kepala) -->
+                                <path id="svg-part-kepala" d="M100 20 L140 40 L140 80 L100 100 L60 80 L60 40 Z" class="stroke-slate-500 fill-slate-800/50 cursor-pointer transition-colors duration-200" stroke-width="2.5" onclick="clickSvgPart('kepala')"/>
+                                <!-- DNA (Materi Genetik) -->
+                                <path id="svg-part-dna" d="M100 35 Q115 45 100 55 T100 75" class="stroke-emerald-400/80 cursor-pointer transition-colors duration-200" stroke-width="3" stroke-linecap="round" onclick="clickSvgPart('dna')"/>
+                                <!-- Leher -->
+                                <rect id="svg-part-leher" x="92" y="100" width="16" height="15" class="stroke-slate-500 fill-slate-800/50 cursor-pointer transition-colors duration-200" stroke-width="2" onclick="clickSvgPart('leher')"/>
+                                <!-- Selubung Ekor -->
+                                <g id="svg-part-selubung" class="cursor-pointer" onclick="clickSvgPart('selubung')">
+                                    <rect x="94" y="115" width="12" height="50" class="stroke-slate-500 fill-slate-800/50 transition-colors duration-200" stroke-width="2"/>
+                                    <!-- Ribs on sheath -->
+                                    <line x1="94" y1="125" x2="106" y2="125" class="stroke-slate-500" stroke-width="1.5"/>
+                                    <line x1="94" y1="135" x2="106" y2="135" class="stroke-slate-500" stroke-width="1.5"/>
+                                    <line x1="94" y1="145" x2="106" y2="145" class="stroke-slate-500" stroke-width="1.5"/>
+                                    <line x1="94" y1="155" x2="106" y2="155" class="stroke-slate-500" stroke-width="1.5"/>
+                                </g>
+                                <!-- Lempeng Dasar -->
+                                <line id="svg-part-lempeng" x1="80" y1="165" x2="120" y2="165" class="stroke-slate-400 cursor-pointer transition-colors" stroke-width="5" stroke-linecap="round" onclick="clickSvgPart('lempeng')"/>
+                                <!-- Serabut Ekor -->
+                                <g id="svg-part-serabut" class="cursor-pointer" onclick="clickSvgPart('serabut')">
+                                    <path d="M85 165 L60 195 L45 220" class="stroke-slate-400 transition-colors" stroke-width="2" stroke-linecap="round"/>
+                                    <path d="M115 165 L140 195 L155 220" class="stroke-slate-400 transition-colors" stroke-width="2" stroke-linecap="round"/>
+                                    <path d="M90 165 L80 195 L75 215" class="stroke-slate-400 transition-colors" stroke-width="1.5" stroke-linecap="round"/>
+                                    <path d="M110 165 L120 195 L125 215" class="stroke-slate-400 transition-colors" stroke-width="1.5" stroke-linecap="round"/>
+                                </g>
+                            </svg>
+                        </div>
+                        <div class="bg-slate-900/80 p-1.5 rounded text-center border border-slate-800">
+                            <p class="text-[10px] text-slate-400">Petunjuk: Klik nama bagian di sebelah kanan, atau langsung klik gambarnya untuk mencocokkan.</p>
+                        </div>
+                    </div>
+
+                    <!-- Right: Question and Answers Selection -->
+                    <div class="col-span-7 bg-slate-850 rounded-lg border border-slate-800 p-4 flex flex-col justify-between h-full">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="text-sm font-bold text-labaccent">Evaluasi Struktur Bakteriofag</h3>
+                                <span id="structure-score-badge" class="text-xs bg-slate-800 px-3 py-1 rounded text-emerald-400 font-mono">Skor: 0 / 6</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mb-4">Silakan pasangkan nama organel virus di bawah ini dengan mengklik bagian anatomi yang tepat.</p>
+                            
+                            <!-- Question matching board -->
+                            <div class="grid grid-cols-2 gap-3">
+                                <button onclick="selectStructureQuestion('kepala')" id="q-kepala" class="struct-btn p-3 bg-slate-800 hover:bg-slate-700/80 border border-slate-700/60 rounded-lg text-left flex justify-between items-center text-xs">
+                                    <span>Kepala (Kapsid)</span>
+                                    <span class="status-icon text-slate-500">⚪ Belum</span>
+                                </button>
+                                <button onclick="selectStructureQuestion('dna')" id="q-dna" class="struct-btn p-3 bg-slate-800 hover:bg-slate-700/80 border border-slate-700/60 rounded-lg text-left flex justify-between items-center text-xs">
+                                    <span>Asam Nukleat (DNA)</span>
+                                    <span class="status-icon text-slate-500">⚪ Belum</span>
+                                </button>
+                                <button onclick="selectStructureQuestion('leher')" id="q-leher" class="struct-btn p-3 bg-slate-800 hover:bg-slate-700/80 border border-slate-700/60 rounded-lg text-left flex justify-between items-center text-xs">
+                                    <span>Leher</span>
+                                    <span class="status-icon text-slate-500">⚪ Belum</span>
+                                </button>
+                                <button onclick="selectStructureQuestion('selubung')" id="q-selubung" class="struct-btn p-3 bg-slate-800 hover:bg-slate-700/80 border border-slate-700/60 rounded-lg text-left flex justify-between items-center text-xs">
+                                    <span>Selubung Ekor</span>
+                                    <span class="status-icon text-slate-500">⚪ Belum</span>
+                                </button>
+                                <button onclick="selectStructureQuestion('lempeng')" id="q-lempeng" class="struct-btn p-3 bg-slate-800 hover:bg-slate-700/80 border border-slate-700/60 rounded-lg text-left flex justify-between items-center text-xs">
+                                    <span>Lempeng Dasar</span>
+                                    <span class="status-icon text-slate-500">⚪ Belum</span>
+                                </button>
+                                <button onclick="selectStructureQuestion('serabut')" id="q-serabut" class="struct-btn p-3 bg-slate-800 hover:bg-slate-700/80 border border-slate-700/60 rounded-lg text-left flex justify-between items-center text-xs">
+                                    <span>Serabut Ekor</span>
+                                    <span class="status-icon text-slate-500">⚪ Belum</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Feedback Panel -->
+                        <div id="struct-feedback" class="p-3 bg-slate-900 border border-slate-800 rounded-lg text-center text-xs min-h-[50px] flex items-center justify-center text-slate-400 transition-all">
+                            Pilih salah satu bagian struktur di atas untuk memulai pencocokan.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SIMULATOR B: TRANSMISI & VAKSINASI -->
+                <div id="sim-epidemi" class="sim-sub-content hidden h-full grid grid-cols-12 gap-3">
+                    <!-- Left: Control Sliders & Configuration -->
+                    <div class="col-span-4 bg-slate-850 rounded-lg border border-slate-800 p-3 flex flex-col justify-between h-full">
+                        <div class="space-y-3">
+                            <div>
+                                <h3 class="text-xs font-bold text-labaccent uppercase tracking-wider mb-2">Konfigurasi Simulasi</h3>
+                                <hr class="border-slate-800">
+                            </div>
+
+                            <!-- Virus Type Selector -->
+                            <div>
+                                <label class="block text-[10px] text-slate-400 font-bold mb-1">JENIS VIRUS PATOGEN</label>
+                                <select id="input-virus-type" onchange="changeVirusProfile()" class="w-full bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded p-1.5 focus:border-labaccent focus:outline-none">
+                                    <option value="flu">Influenza (Tingkat Penularan Sedang)</option>
+                                    <option value="ebola">Ebola (Sangat Mematikan, Kontak Dekat)</option>
+                                    <option value="campak">Campak (Sangat Mudah Menular / Aerosol)</option>
+                                </select>
+                            </div>
+
+                            <!-- Vaccination Rate Slider -->
+                            <div>
+                                <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-1">
+                                    <span>TINGKAT VAKSINASI (IMUNITAS)</span>
+                                    <span id="label-vaccine" class="text-labaccent font-mono">50%</span>
+                                </div>
+                                <input id="slider-vaccine" type="range" min="0" max="100" value="50" oninput="updateSliders()" class="w-full accent-labaccent bg-slate-850 h-1.5 rounded-lg cursor-pointer">
+                            </div>
+
+                            <!-- Mask Usage Slider -->
+                            <div>
+                                <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-1">
+                                    <span>KEPATUHAN PROTOKOL MASKER</span>
+                                    <span id="label-mask" class="text-labaccent font-mono">30%</span>
+                                </div>
+                                <input id="slider-mask" type="range" min="0" max="100" value="30" oninput="updateSliders()" class="w-full accent-labaccent bg-slate-850 h-1.5 rounded-lg cursor-pointer">
+                            </div>
+
+                            <!-- Transmission Metrics Detail -->
+                            <div class="p-2 bg-slate-900 rounded border border-slate-800 text-[10px] space-y-1.5 text-slate-400">
+                                <div class="flex justify-between">
+                                    <span>Rasio Infeksi Bawaan (R0):</span>
+                                    <span id="val-r0" class="text-slate-200 font-mono">~3.0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>Tingkat Kematian Efektif:</span>
+                                    <span id="val-fatality" class="text-slate-200 font-mono">2.5%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="flex space-x-2 pt-2">
+                            <button id="btn-sim-start" onclick="toggleSimPlay()" class="flex-grow py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-bold rounded-md transition-all flex justify-center items-center space-x-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                </svg>
+                                <span id="txt-sim-start">Mulai Praktikum</span>
+                            </button>
+                            <button onclick="resetSim()" class="p-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-md text-slate-300 hover:text-white" title="Reset Simulasi">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Middle: Real-time Population Map (Canvas) -->
+                    <div class="col-span-5 bg-slate-950 rounded-lg border border-slate-800 p-2 flex flex-col justify-between h-full relative">
+                        <div class="flex justify-between text-[10px] text-slate-400 font-bold px-1">
+                            <span>PETA TRANSMISI POPULASI</span>
+                            <span id="pop-timer" class="font-mono text-emerald-400">Hari: 0</span>
+                        </div>
+                        
+                        <!-- Interactive Canvas representation of dots -->
+                        <div class="flex-grow bg-slate-950/40 relative my-1 rounded border border-slate-900 overflow-hidden flex items-center justify-center">
+                            <canvas id="sim-canvas" class="w-full h-full block bg-slate-900/30"></canvas>
+                        </div>
+
+                        <!-- Legend Indicator bar -->
+                        <div class="flex justify-between text-[9px] bg-slate-900 px-2 py-1.5 rounded border border-slate-800">
+                            <div class="flex items-center space-x-1">
+                                <span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>
+                                <span class="text-slate-400">Rentan</span>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <span class="w-2.5 h-2.5 rounded-full bg-virusred inline-block"></span>
+                                <span class="text-virusred font-bold">Terinfeksi</span>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <span class="w-2.5 h-2.5 rounded-full bg-blue-400 inline-block"></span>
+                                <span class="text-blue-400">Divaksin</span>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <span class="w-2.5 h-2.5 rounded-full bg-virusgreen inline-block"></span>
+                                <span class="text-virusgreen">Sembuh/Kebal</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Live Chart / Analytics and Stats -->
+                    <div class="col-span-3 bg-slate-850 rounded-lg border border-slate-800 p-3 flex flex-col justify-between h-full">
+                        <div class="space-y-3">
+                            <h3 class="text-xs font-bold text-slate-300">STATISTIK REAL-TIME</h3>
+                            
+                            <!-- Large Counters -->
+                            <div class="grid grid-cols-2 gap-2 text-center">
+                                <div class="bg-slate-900/60 p-1.5 rounded border border-slate-800">
+                                    <div class="text-[9px] text-slate-400 uppercase font-semibold">Terserang</div>
+                                    <div id="stat-infected" class="text-base font-bold text-virusred font-mono">0</div>
+                                </div>
+                                <div class="bg-slate-900/60 p-1.5 rounded border border-slate-800">
+                                    <div class="text-[9px] text-slate-400 uppercase font-semibold">Kebal (Sembuh)</div>
+                                    <div id="stat-recovered" class="text-base font-bold text-virusgreen font-mono">0</div>
+                                </div>
+                            </div>
+
+                            <!-- Small Mini-Graph representation of spread curves -->
+                            <div class="bg-slate-900/80 p-1.5 rounded border border-slate-800 h-28 relative flex flex-col justify-between">
+                                <div class="text-[9px] text-slate-400 font-semibold mb-1">Kurva Epidemiologi</div>
+                                <div class="flex-grow relative flex items-end">
+                                    <!-- Embedded Canvas for mini line graph of infection wave -->
+                                    <canvas id="chart-canvas" class="w-full h-full block bg-slate-950/20"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Analysis Insights -->
+                        <div class="p-2 bg-slate-900 rounded border border-slate-800 text-[10px] text-slate-300">
+                            <p id="sim-verdict" class="italic leading-relaxed">
+                                Konfigurasikan variabel penanganan di panel kiri lalu jalankan simulasi.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. TAB LKPD (LEMBAR KERJA PESERTA DIDIK) -->
+        <div id="content-lkpd" class="tab-content hidden h-full flex flex-col justify-between custom-scrollbar overflow-y-auto">
+            <div class="bg-slate-850 p-4 rounded-lg border border-slate-800 space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                    <div>
+                        <h2 class="text-base font-bold text-labaccent">Lembar Kerja Praktikum Mandiri (LKPD)</h2>
+                        <p class="text-[10px] text-slate-400">Kerjakan soal analisis di bawah berdasarkan data yang Anda temukan di simulasi.</p>
+                    </div>
+                    <button onclick="downloadAnswers()" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-bold rounded flex items-center space-x-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        <span>Unduh Hasil LKPD</span>
+                    </button>
+                </div>
+
+                <!-- Part 1: Multiple Choice (Autograded) -->
+                <div class="space-y-3">
+                    <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wide">Bagian A: Kuis Pemahaman Teori & Simulasi</h3>
+                    
+                    <!-- Q1 -->
+                    <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/60">
+                        <p class="text-xs text-slate-200 mb-2"><strong>1.</strong> Berdasarkan kuis struktur virus, bagian tubuh bakteriofag yang berfungsi menampung materi genetik sebelum disuntikkan ke inang adalah...</p>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <label class="flex items-center space-x-2 bg-slate-900 p-2 rounded cursor-pointer hover:bg-slate-800 border border-transparent">
+                                <input type="radio" name="lkpd-q1" value="A" class="accent-labaccent">
+                                <span>A. Serabut ekor</span>
+                            </label>
+                            <label class="flex items-center space-x-2 bg-slate-900 p-2 rounded cursor-pointer hover:bg-slate-800 border border-transparent">
+                                <input type="radio" name="lkpd-q1" value="B" class="accent-labaccent">
+                                <span>B. Lempeng dasar</span>
+                            </label>
+                            <label class="flex items-center space-x-2 bg-slate-900 p-2 rounded cursor-pointer hover:bg-slate-800 border border-transparent">
+                                <input type="radio" name="lkpd-q1" value="C" class="accent-labaccent">
+                                <span>C. Kepala (Kapsid)</span>
+                            </label>
+                            <label class="flex items-center space-x-2 bg-slate-900 p-2 rounded cursor-pointer hover:bg-slate-800 border border-transparent">
+                                <input type="radio" name="lkpd-q1" value="D" class="accent-labaccent">
+                                <span>D. Selubung ekor</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/60">
+                        <p class="text-xs text-slate-200 mb-2"><strong>2.</strong> Pada eksperimen simulasi epidemi, strategi paling efektif untuk menekan kurva penularan virus yang sangat menular secara aerosol (misal: Campak) adalah...</p>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <label class="flex items-center space-x-2 bg-slate-900 p-2 rounded cursor-pointer hover:bg-slate-800 border border-transparent">
+                                <input type="radio" name="lkpd-q2" value="A" class="accent-labaccent">
+                                <span>A. Hanya mengandalkan kepatuhan masker rendah</span>
+                            </label>
+                            <label class="flex items-center space-x-2 bg-slate-900 p-2 rounded cursor-pointer hover:bg-slate-800 border border-transparent">
+                                <input type="radio" name="lkpd-q2" value="B" class="accent-labaccent">
+                                <span>B. Vaksinasi masif ditambah perlindungan masker tinggi</span>
+                            </label>
+                            <label class="flex items-center space-x-2 bg-slate-900 p-2 rounded cursor-pointer hover:bg-slate-800 border border-transparent">
+                                <input type="radio" name="lkpd-q2" value="C" class="accent-labaccent">
+                                <span>C. Tidak melakukan intervensi kesehatan sama sekali</span>
+                            </label>
+                            <label class="flex items-center space-x-2 bg-slate-900 p-2 rounded cursor-pointer hover:bg-slate-800 border border-transparent">
+                                <input type="radio" name="lkpd-q2" value="D" class="accent-labaccent">
+                                <span>D. Mengisolasi penderita tanpa perlu vaksinasi</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Part 2: Essay/Eksperimen Data (User enters answers) -->
+                <div class="space-y-3">
+                    <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wide">Bagian B: Analisis Hasil Eksperimen</h3>
+                    <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/60 space-y-3">
+                        <div>
+                            <label class="block text-xs text-slate-200 mb-1"><strong>Tugas 1:</strong> Deskripsikan apa yang terjadi pada populasi jika tingkat vaksinasi di bawah 40% dan protokol masker diabaikan (0%). Gunakan data hasil simulasi Anda!</label>
+                            <textarea id="lkpd-essay1" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-xs text-slate-100 focus:border-labaccent focus:outline-none custom-scrollbar" placeholder="Ketik hasil analisis Anda disini..."></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-200 mb-1"><strong>Tugas 2:</strong> Jelaskan secara biologi mengapa antibiotik tidak efektif untuk membasmi virus, melainkan vaksinlah yang paling dianjurkan!</label>
+                            <textarea id="lkpd-essay2" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-xs text-slate-100 focus:border-labaccent focus:outline-none custom-scrollbar" placeholder="Ketik jawaban ilmiah Anda berdasarkan teori..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit and Grade Checking Panel -->
+                <div class="p-3 bg-slate-900 border border-slate-800 rounded-lg flex justify-between items-center">
+                    <button onclick="checkAnswers()" class="px-4 py-2 bg-labaccent text-slate-950 text-xs font-bold rounded hover:shadow-lg transition-all">Periksa Skor Kuis</button>
+                    <div id="lkpd-score-result" class="text-xs font-bold text-slate-400">Silakan selesaikan kuis untuk dinilai secara langsung.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. TAB PENGEMBANG -->
+        <div id="content-pengembang" class="tab-content hidden h-full flex flex-col justify-between">
+            <div class="bg-slate-850 p-4 rounded-lg border border-slate-800 h-full flex flex-col justify-between">
+                <div class="grid grid-cols-12 gap-4 items-center">
+                    <div class="col-span-4 flex justify-center">
+                        <div class="p-4 bg-slate-800/80 rounded-2xl border border-slate-700 flex flex-col items-center">
+                            <!-- Developer avatar placeholder icon -->
+                            <div class="w-20 h-20 bg-labaccent/10 rounded-full border-2 border-labaccent flex items-center justify-center mb-2">
+                                <span class="text-4xl">👨‍💻</span>
+                            </div>
+                            <h3 class="text-xs font-bold text-slate-200">Pengembang Lab Maya</h3>
+                            <p class="text-[10px] text-labaccent">Teknologi Pembelajaran Interaktif</p>
+                        </div>
+                    </div>
+                    <div class="col-span-8 space-y-3">
+                        <h2 class="text-base font-bold text-labaccent">Tentang Lab Maya Virus Fase E</h2>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            Lab virtual ini dirancang untuk menunjang capaian pembelajaran biologi di <strong>Fase E (Kurikulum Merdeka)</strong>, khususnya pemahaman peserta didik terhadap materi mikroorganisme non-seluler (virus) beserta interaksi komunal dan dampak sosial kesehatannya bagi kehidupan manusia.
+                        </p>
+                        <hr class="border-slate-800">
+                        <div class="grid grid-cols-2 gap-2 text-[10px] text-slate-400">
+                            <div>
+                                <strong class="text-slate-300 block">Sasaran Belajar:</strong>
+                                Mengidentifikasi karakteristik tubuh virus & menyusun argumen pencegahan penyebaran patogen.
+                            </div>
+                            <div>
+                                <strong class="text-slate-300 block">Metodologi Simulasi:</strong>
+                                Simulasi dinamis agen berbasis partikel (Agent-Based Model) untuk replikasi matematis penularan virus secara acak.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center text-[10px] text-slate-500 border-t border-slate-800 pt-3">
+                    Sistem Lab Maya • Dibuat menggunakan HTML5 Canvas, Tailwind CSS, & Web Audio API tanpa ketergantungan internet eksternal.
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- FOOTER STATUS BAR -->
+    <footer class="bg-labcard border border-slate-700/60 rounded-xl px-4 py-2 flex justify-between items-center h-10 text-[10px] text-slate-400">
+        <div class="flex items-center space-x-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+            <span>Status Sistem: Siap & Terkalibrasi</span>
+        </div>
+        <div>
+            <span>Direkomendasikan Mode: Layar Penuh (16:9)</span>
+        </div>
+        <div>
+            <span>&copy; 2026 Virtual Biology Labs Indonesia</span>
+        </div>
+    </footer>
+
+    <!-- LOGIC SCRIPTS (MANAGEMENT, ANIMATIONS, SIMULATION ENGINE) -->
+    <script>
+        // Tab switching logic
+        function switchTab(tabId) {
+            sfx.click();
+            // Hide all
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('nav button').forEach(btn => {
+                btn.classList.remove('bg-labaccent', 'text-slate-950', 'shadow-md');
+                btn.classList.add('text-slate-400');
+            });
+
+            // Show target
+            document.getElementById(`content-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.classList.add('bg-labaccent', 'text-slate-950', 'shadow-md');
+
+            // Specific initialization if needed
+            if (tabId === 'simulasi') {
+                setTimeout(resizeCanvas, 50);
+            }
+        }
+
+        // Sub tabs in Teori logic
+        function switchTeoriSubTab(subId) {
+            sfx.click();
+            document.querySelectorAll('.teori-sub-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll("[id^='btn-t-']").forEach(btn => {
+                btn.classList.remove('bg-labaccent', 'text-slate-950');
+                btn.classList.add('text-slate-300', 'hover:bg-slate-800');
+            });
+
+            document.getElementById(`sub-teori-${subId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`btn-t-${subId}`);
+            activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-800');
+            activeBtn.classList.add('bg-labaccent', 'text-slate-950');
+        }
+
+        // Sub tabs in Simulation logic
+        function switchSimSubTab(subId) {
+            sfx.click();
+            document.querySelectorAll('.sim-sub-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll("[id^='btn-s-']").forEach(btn => {
+                btn.classList.remove('bg-labaccent', 'text-slate-950');
+                btn.classList.add('bg-slate-800', 'hover:bg-slate-700', 'text-slate-300');
+            });
+
+            document.getElementById(`sim-${subId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`btn-s-${subId}`);
+            activeBtn.classList.remove('bg-slate-800', 'hover:bg-slate-700', 'text-slate-300');
+            activeBtn.classList.add('bg-labaccent', 'text-slate-950');
+
+            if (subId === 'epidemi') {
+                setTimeout(() => {
+                    resizeCanvas();
+                    resetSim();
+                }, 50);
+            }
+        }
+
+        // Mute / Unmute logic
+        function toggleMute() {
+            sfx.muted = !sfx.muted;
+            const icon = document.getElementById('sound-icon');
+            const btn = document.getElementById('mute-btn');
+            if (sfx.muted) {
+                btn.classList.add('opacity-50');
+                icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>`;
+            } else {
+                btn.classList.remove('opacity-50');
+                icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>`;
+                sfx.click();
+            }
+        }
+
+        // Master Reset logic
+        function resetAll() {
+            sfx.reset();
+            // Reset structure game
+            selectedStructureQuestion = null;
+            structureAnswers = {};
+            document.querySelectorAll('.struct-btn').forEach(btn => {
+                btn.className = "struct-btn p-3 bg-slate-800 hover:bg-slate-700/80 border border-slate-700/60 rounded-lg text-left flex justify-between items-center text-xs";
+                btn.querySelector('.status-icon').innerText = "⚪ Belum";
+                btn.querySelector('.status-icon').className = "status-icon text-slate-500";
+            });
+            document.querySelectorAll("[id^='svg-part-']").forEach(part => {
+                part.style.fill = 'rgba(30, 41, 59, 0.5)';
+            });
+            document.getElementById('structure-score-badge').innerText = "Skor: 0 / 6";
+            document.getElementById('struct-feedback').innerText = "Lab maya berhasil di-reset. Mulai kembali kuis.";
+            document.getElementById('struct-feedback').className = "p-3 bg-slate-900 border border-slate-800 rounded-lg text-center text-xs min-h-[50px] flex items-center justify-center text-slate-400 transition-all";
+
+            // Reset simulation sliders & state
+            document.getElementById('slider-vaccine').value = 50;
+            document.getElementById('slider-mask').value = 30;
+            document.getElementById('input-virus-type').value = 'flu';
+            updateSliders();
+            resetSim();
+
+            // Reset LKPD answers
+            document.querySelectorAll("input[type='radio']").forEach(radio => radio.checked = false);
+            document.getElementById('lkpd-essay1').value = "";
+            document.getElementById('lkpd-essay2').value = "";
+            document.getElementById('lkpd-score-result').innerText = "Silakan selesaikan kuis untuk dinilai secara langsung.";
+            document.getElementById('lkpd-score-result').className = "text-xs font-bold text-slate-400";
+
+            switchTab('teori');
+        }
+
+        // ==========================================
+        // SIMULATOR A: STRUCTURE MATCHING GAME LOGIC
+        // ==========================================
+        let selectedStructureQuestion = null;
+        let structureAnswers = {}; // targetPart -> true/false
+        const structurePartKeys = {
+            'kepala': 'Kepala (Kapsid)',
+            'dna': 'Asam Nukleat (DNA)',
+            'leher': 'Leher',
+            'selubung': 'Selubung Ekor',
+            'lempeng': 'Lempeng Dasar',
+            'serabut': 'Serabut Ekor'
+        };
+
+        function selectStructureQuestion(key) {
+            sfx.click();
+            // Deselect old
+            document.querySelectorAll('.struct-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-labaccent');
+            });
+
+            if (structureAnswers[key]) {
+                document.getElementById('struct-feedback').innerHTML = `<span class="text-emerald-400">Anda sudah berhasil menjawab bagian <strong>${structurePartKeys[key]}</strong>!</span>`;
+                selectedStructureQuestion = null;
+                return;
+            }
+
+            selectedStructureQuestion = key;
+            document.getElementById(`q-${key}`).classList.add('ring-2', 'ring-labaccent');
+            document.getElementById('struct-feedback').innerHTML = `Silakan klik bagian tubuh virus yang sesuai pada diagram di sebelah kiri untuk: <strong class="text-labaccent font-semibold">${structurePartKeys[key]}</strong>`;
+        }
+
+        function clickSvgPart(partKey) {
+            if (!selectedStructureQuestion) {
+                // Try clicking directly on SVG to identify it
+                sfx.click();
+                document.getElementById('struct-feedback').innerHTML = `Itu adalah <strong class="text-labaccent font-semibold">${structurePartKeys[partKey]}</strong>. Klik tombol bertuliskan nama tersebut di kanan terlebih dahulu untuk memasangkan!`;
+                return;
+            }
+
+            if (partKey === selectedStructureQuestion) {
+                // Correct match
+                sfx.success();
+                structureAnswers[partKey] = true;
+                
+                // Highlight SVG part visually
+                const svgEl = document.getElementById(`svg-part-${partKey}`);
+                if (svgEl) {
+                    if (partKey === 'dna' || partKey === 'serabut' || partKey === 'lempeng') {
+                        svgEl.style.stroke = '#10b981'; // green stroke
+                    } else {
+                        svgEl.style.fill = 'rgba(16, 185, 129, 0.4)'; // green fill
+                        svgEl.style.stroke = '#10b981';
+                    }
+                }
+
+                // Update Button
+                const btn = document.getElementById(`q-${partKey}`);
+                btn.className = "struct-btn p-3 bg-emerald-950/40 border border-emerald-500/50 rounded-lg text-left flex justify-between items-center text-xs";
+                btn.querySelector('.status-icon').innerText = "✅ Benar";
+                btn.querySelector('.status-icon').className = "status-icon text-emerald-400 font-bold";
+
+                document.getElementById('struct-feedback').innerHTML = `<span class="text-emerald-400 font-bold">Luar biasa! Benar, bagian itu adalah ${structurePartKeys[partKey]}.</span>`;
+                
+                // Reset Selection
+                selectedStructureQuestion = null;
+                btn.classList.remove('ring-2', 'ring-labaccent');
+
+                // Update Score
+                let score = Object.keys(structureAnswers).length;
+                document.getElementById('structure-score-badge').innerText = `Skor: ${score} / 6`;
+                if (score === 6) {
+                    document.getElementById('struct-feedback').innerHTML = `<span class="text-emerald-400 font-bold">🎉 Selamat! Anda telah berhasil melabeli seluruh struktur Bakteriofag dengan sempurna!</span>`;
+                }
+            } else {
+                // Incorrect match
+                sfx.error();
+                document.getElementById('struct-feedback').innerHTML = `<span class="text-virusred font-bold">Maaf, kurang tepat.</span> Bagian yang Anda klik bukan ${structurePartKeys[selectedStructureQuestion]}. Silakan coba perhatikan letak anatominya lagi.`;
+            }
+        }
+
+
+        // ==========================================
+        // SIMULATOR B: EPIDEMIC ENGINE (CANVAS BASED)
+        // ==========================================
+        const canvas = document.getElementById('sim-canvas');
+        const ctx = canvas.getContext('2d');
+        const chartCanvas = document.getElementById('chart-canvas');
+        const chartCtx = chartCanvas.getContext('2d');
+
+        let isSimRunning = false;
+        let animationFrameId = null;
+
+        // Population Properties
+        const totalPopulation = 100;
+        let particles = [];
+        let simulationDay = 0;
+        let virusProfile = { r0: 3.0, fatality: 0.02, name: 'flu' };
+
+        // Realtime stats history for line graph
+        let infectionHistory = [];
+        let healthyHistory = [];
+        let recoveredHistory = [];
+
+        function resizeCanvas() {
+            if (canvas.parentElement) {
+                canvas.width = canvas.parentElement.clientWidth;
+                canvas.height = canvas.parentElement.clientHeight;
+                initParticles();
+            }
+            if (chartCanvas.parentElement) {
+                chartCanvas.width = chartCanvas.parentElement.clientWidth;
+                chartCanvas.height = chartCanvas.parentElement.clientHeight;
+                drawChart();
+            }
+        }
+
+        class Person {
+            constructor(state) {
+                this.x = Math.random() * (canvas.width - 12) + 6;
+                this.y = Math.random() * (canvas.height - 12) + 6;
+                this.vx = (Math.random() - 0.5) * 1.8;
+                this.vy = (Math.random() - 0.5) * 1.8;
+                this.radius = 4.5;
+                this.state = state; // 'healthy', 'infected', 'vaccinated', 'recovered'
+                this.infectionTimer = 0;
+                this.maskUser = Math.random() * 100 < parseInt(document.getElementById('slider-mask').value);
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                if (this.state === 'healthy') {
+                    ctx.fillStyle = '#94a3b8'; // gray
+                } else if (this.state === 'infected') {
+                    ctx.fillStyle = '#f43f5e'; // virusred
+                    // Drawing minor ring animation for infection
+                    ctx.strokeStyle = 'rgba(244, 63, 94, 0.3)';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                } else if (this.state === 'vaccinated') {
+                    ctx.fillStyle = '#60a5fa'; // blue
+                } else if (this.state === 'recovered') {
+                    ctx.fillStyle = '#10b981'; // green
+                }
+                ctx.fill();
+
+                // If wearing a mask, draw a small indicator ring/overlay
+                if (this.maskUser) {
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+
+            move() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Wall bounce
+                if (this.x - this.radius < 0 || this.x + this.radius > canvas.width) this.vx *= -1;
+                if (this.y - this.radius < 0 || this.y + this.radius > canvas.height) this.vy *= -1;
+
+                // Keep bounds
+                this.x = Math.max(this.radius, Math.min(canvas.width - this.radius, this.x));
+                this.y = Math.max(this.radius, Math.min(canvas.height - this.radius, this.y));
+
+                if (this.state === 'infected') {
+                    this.infectionTimer++;
+                    if (this.infectionTimer > 350) { // ~10 seconds loop recovery
+                        if (Math.random() < virusProfile.fatality) {
+                            // Died (We just remove or re-spawn as immune to simulate recovery/containment simple)
+                            this.state = 'recovered'; 
+                        } else {
+                            this.state = 'recovered';
+                        }
+                    }
+                }
+            }
+
+            infectOthers(others) {
+                if (this.state !== 'infected') return;
+
+                others.forEach(other => {
+                    if (other.state === 'healthy') {
+                        let dx = this.x - other.x;
+                        let dy = this.y - other.y;
+                        let distance = Math.sqrt(dx * dx + dy * dy);
+
+                        if (distance < (this.radius + other.radius + 15)) {
+                            // Calculate transmission chance based on R0 profile and mask usage
+                            let baseChance = 0.05;
+                            if (virusProfile.name === 'campak') baseChance = 0.15; // super aerosol
+                            if (virusProfile.name === 'ebola') baseChance = 0.12; // bodily contact is intense if touched
+
+                            // Mask modifier
+                            if (this.maskUser) baseChance *= 0.5;
+                            if (other.maskUser) baseChance *= 0.5;
+
+                            if (Math.random() < baseChance) {
+                                other.state = 'infected';
+                                other.infectionTimer = 0;
+                                sfx.infect();
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            const vaccineRate = parseInt(document.getElementById('slider-vaccine').value);
+            
+            // Generate standard population
+            for (let i = 0; i < totalPopulation; i++) {
+                let state = 'healthy';
+                if (i < vaccineRate) {
+                    state = 'vaccinated';
+                }
+                particles.push(new Person(state));
+            }
+
+            // Always infect 2 persons at start
+            let unvacIdx = particles.findIndex(p => p.state === 'healthy');
+            if (unvacIdx !== -1) particles[unvacIdx].state = 'infected';
+            
+            let unvacIdx2 = particles.findIndex((p, idx) => p.state === 'healthy' && idx !== unvacIdx);
+            if (unvacIdx2 !== -1) particles[unvacIdx2].state = 'infected';
+
+            simulationDay = 0;
+            infectionHistory = [];
+            healthyHistory = [];
+            recoveredHistory = [];
+        }
+
+        function updateSliders() {
+            const vRate = document.getElementById('slider-vaccine').value;
+            const mRate = document.getElementById('slider-mask').value;
+            document.getElementById('label-vaccine').innerText = `${vRate}%`;
+            document.getElementById('label-mask').innerText = `${mRate}%`;
+            
+            if (!isSimRunning) {
+                initParticles();
+                drawSim();
+            }
+        }
+
+        function changeVirusProfile() {
+            const selected = document.getElementById('input-virus-type').value;
+            if (selected === 'flu') {
+                virusProfile = { r0: 2.8, fatality: 0.01, name: 'flu' };
+                document.getElementById('val-r0').innerText = "~2.8";
+                document.getElementById('val-fatality').innerText = "1.0%";
+            } else if (selected === 'ebola') {
+                virusProfile = { r0: 1.8, fatality: 0.15, name: 'ebola' };
+                document.getElementById('val-r0').innerText = "~1.8";
+                document.getElementById('val-fatality').innerText = "15.0%";
+            } else if (selected === 'campak') {
+                virusProfile = { r0: 15.0, fatality: 0.03, name: 'campak' };
+                document.getElementById('val-r0').innerText = "~15.0";
+                document.getElementById('val-fatality').innerText = "3.0%";
+            }
+            if (!isSimRunning) {
+                initParticles();
+                drawSim();
+            }
+        }
+
+        function toggleSimPlay() {
+            sfx.click();
+            isSimRunning = !isSimRunning;
+            if (isSimRunning) {
+                document.getElementById('txt-sim-start').innerText = "Jeda Simulasi";
+                document.getElementById('btn-sim-start').classList.remove('bg-emerald-500', 'hover:bg-emerald-600');
+                document.getElementById('btn-sim-start').classList.add('bg-amber-500', 'hover:bg-amber-600');
+                runSimLoop();
+            } else {
+                document.getElementById('txt-sim-start').innerText = "Lanjutkan";
+                document.getElementById('btn-sim-start').classList.remove('bg-amber-500', 'hover:bg-amber-600');
+                document.getElementById('btn-sim-start').classList.add('bg-emerald-500', 'hover:bg-emerald-600');
+                cancelAnimationFrame(animationFrameId);
+            }
+        }
+
+        function resetSim() {
+            sfx.reset();
+            isSimRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            document.getElementById('txt-sim-start').innerText = "Mulai Praktikum";
+            document.getElementById('btn-sim-start').className = "flex-grow py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-bold rounded-md transition-all flex justify-center items-center space-x-1";
+            document.getElementById('sim-verdict').innerText = "Konfigurasikan variabel penanganan di panel kiri lalu jalankan simulasi.";
+            initParticles();
+            drawSim();
+        }
+
+        function runSimLoop() {
+            if (!isSimRunning) return;
+            
+            // Advance state
+            simulationDay += 0.15;
+            document.getElementById('pop-timer').innerText = `Hari: ${Math.floor(simulationDay)}`;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Move and render individuals
+            let infectedCount = 0;
+            let recoveredCount = 0;
+            let healthyCount = 0;
+
+            particles.forEach(p => {
+                p.move();
+                p.infectOthers(particles);
+                p.draw();
+
+                if (p.state === 'infected') infectedCount++;
+                if (p.state === 'recovered' || p.state === 'vaccinated') recoveredCount++;
+                if (p.state === 'healthy') healthyCount++;
+            });
+
+            // Update real-time statistics labels
+            document.getElementById('stat-infected').innerText = infectedCount;
+            document.getElementById('stat-recovered').innerText = recoveredCount;
+
+            // Track history for visual chart
+            if (Math.floor(simulationDay * 10) % 2 === 0) {
+                infectionHistory.push(infectedCount);
+                healthyHistory.push(healthyCount);
+                recoveredHistory.push(recoveredCount);
+                
+                // Keep history within graph width limits
+                if (infectionHistory.length > 100) {
+                    infectionHistory.shift();
+                    healthyHistory.shift();
+                    recoveredHistory.shift();
+                }
+                drawChart();
+            }
+
+            // Formulate smart real-time biological analysis/verdicts based on numbers
+            const vacRate = parseInt(document.getElementById('slider-vaccine').value);
+            const mRate = parseInt(document.getElementById('slider-mask').value);
+            
+            if (infectedCount === 0) {
+                isSimRunning = false;
+                cancelAnimationFrame(animationFrameId);
+                document.getElementById('txt-sim-start').innerText = "Eksperimen Selesai";
+                
+                if (healthyCount > 20) {
+                    if (vacRate >= 75) {
+                        document.getElementById('sim-verdict').innerText = "💡 ANALISIS: Herd Immunity tercapai dengan sangat baik! Mayoritas populasi terlindungi secara pasif berkat cakupan imunisasi tinggi.";
+                        sfx.success();
+                    } else {
+                        document.getElementById('sim-verdict').innerText = "💡 ANALISIS: Penyebaran terhenti sebelum menyerang seluruh warga karena kepatuhan proteksi masker mampu melambatkan rantai tular.";
+                    }
+                } else {
+                    document.getElementById('sim-verdict').innerText = "⚠️ ANALISIS: Wabah terhenti karena virus telah menginfeksi hampir seluruh warga rentan (Imunitas alami diperoleh setelah krisis fatal).";
+                }
+            } else {
+                animationFrameId = requestAnimationFrame(runSimLoop);
+            }
+        }
+
+        function drawSim() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => p.draw());
+            drawChart();
+        }
+
+        function drawChart() {
+            chartCtx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+            if (infectionHistory.length < 2) return;
+
+            const maxPoints = 100;
+            const stepX = chartCanvas.width / (maxPoints - 1);
+            const scaleY = chartCanvas.height / totalPopulation;
+
+            // Render Infected Line Curve (Red Area)
+            chartCtx.beginPath();
+            chartCtx.moveTo(0, chartCanvas.height);
+            for (let i = 0; i < infectionHistory.length; i++) {
+                let x = i * stepX;
+                let y = chartCanvas.height - (infectionHistory[i] * scaleY);
+                chartCtx.lineTo(x, y);
+            }
+            chartCtx.lineTo((infectionHistory.length - 1) * stepX, chartCanvas.height);
+            chartCtx.fillStyle = 'rgba(244, 63, 94, 0.2)';
+            chartCtx.fill();
+
+            chartCtx.beginPath();
+            for (let i = 0; i < infectionHistory.length; i++) {
+                let x = i * stepX;
+                let y = chartCanvas.height - (infectionHistory[i] * scaleY);
+                if (i === 0) chartCtx.moveTo(x, y);
+                else chartCtx.lineTo(x, y);
+            }
+            chartCtx.strokeStyle = '#f43f5e';
+            chartCtx.lineWidth = 2;
+            chartCtx.stroke();
+        }
+
+        // ==========================================
+        // 4. LKPD GRADING & DOWNLOAD LOGIC
+        // ==========================================
+        function checkAnswers() {
+            sfx.click();
+            let score = 0;
+
+            // Grader Q1 (Correct: C - Kepala/Kapsid)
+            const q1Answer = document.querySelector("input[name='lkpd-q1']:checked")?.value;
+            let q1Correct = false;
+            if (q1Answer === "C") {
+                score += 50;
+                q1Correct = true;
+            }
+
+            // Grader Q2 (Correct: B - Vaksinasi + Masker)
+            const q2Answer = document.querySelector("input[name='lkpd-q2']:checked")?.value;
+            let q2Correct = false;
+            if (q2Answer === "B") {
+                score += 50;
+                q2Correct = true;
+            }
+
+            const resultContainer = document.getElementById('lkpd-score-result');
+            if (score === 100) {
+                resultContainer.innerText = "Sempurna! Skor Kuis Objektif Anda: 100/100.";
+                resultContainer.className = "text-xs font-bold text-emerald-400";
+                sfx.success();
+            } else {
+                resultContainer.innerText = `Skor Kuis Objektif Anda: ${score}/100. Silakan periksa kembali pilihan Anda.`;
+                resultContainer.className = "text-xs font-bold text-virusyellow";
+                sfx.error();
+            }
+        }
+
+        function downloadAnswers() {
+            sfx.click();
+            
+            // Collect all input elements
+            const q1 = document.querySelector("input[name='lkpd-q1']:checked")?.value || "Belum dijawab";
+            const q2 = document.querySelector("input[name='lkpd-q2']:checked")?.value || "Belum dijawab";
+            const essay1 = document.getElementById('lkpd-essay1').value || "Belum diisi oleh siswa.";
+            const essay2 = document.getElementById('lkpd-essay2').value || "Belum diisi oleh siswa.";
+
+            // Format simple TXT content
+            const content = `=====================================================
+LAPORAN HASIL PRAKTIKUM VIRUS - LKPD SMA FASE E
+=====================================================
+Tanggal Unduh: ${new Date().toLocaleDateString('id-ID')}
+Pelajaran    : Biologi - Struktur & Peranan Virus
+
+-----------------------------------------------------
+BAGIAN A: EVALUASI KUIS STRUKTUR & EPIDEMI
+-----------------------------------------------------
+Pilihan Soal 1: ${q1} (Jawaban Benar: C)
+Pilihan Soal 2: ${q2} (Jawaban Benar: B)
+
+-----------------------------------------------------
+BAGIAN B: JAWABAN ESAI DAN ANALISIS DATA
+-----------------------------------------------------
+Soal 1 (Dinamika Wabah Tanpa Proteksi & Vaksin Rendah):
+Jawaban:
+${essay1}
+
+Soal 2 (Kenapa Antibiotik Tidak Efektif Dibandingkan Vaksin):
+Jawaban:
+${essay2}
+
+=====================================================
+Dibuat Secara Otomatis oleh Virtual Biology Labs System.
+`;
+
+            // Download trigger using native blob url
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Laporan_LKPD_Virus_FaseE.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // ==========================================
+        // SPLASH SCREEN LOADING LOGIC
+        // ==========================================
+        window.onload = function() {
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            simulateCalibrationLoading();
+        };
+
+        function simulateCalibrationLoading() {
+            let progress = 0;
+            const loadBar = document.getElementById('load-bar');
+            const loadPct = document.getElementById('load-pct');
+            const loaderContainer = document.getElementById('loader-container');
+            const startBtn = document.getElementById('start-btn');
+
+            const interval = setInterval(() => {
+                // High-tech irregular steps simulation
+                progress += Math.floor(Math.random() * 8) + 4;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(interval);
+                    
+                    // Trigger Audio Notification & Transition Buttons
+                    setTimeout(() => {
+                        sfx.loadedNotify();
+                        // Hide loader bar smoothly
+                        loaderContainer.classList.add('opacity-0', 'pointer-events-none', 'absolute');
+                        setTimeout(() => {
+                            loaderContainer.style.display = 'none';
+                            // Show Start Button
+                            startBtn.classList.remove('hidden');
+                            setTimeout(() => {
+                                startBtn.classList.remove('opacity-0', 'translate-y-4');
+                            }, 50);
+                        }, 500);
+                    }, 400);
+                }
+                loadBar.style.width = `${progress}%`;
+                loadPct.innerText = `${progress}%`;
+            }, 100);
+        }
+
+        function exitSplash() {
+            // Unlock audio context and play sound
+            sfx.startup();
+            
+            const splash = document.getElementById('splash-screen');
+            splash.classList.add('opacity-0', 'pointer-events-none');
+            
+            // Remove from DOM after transition completes to save resources
+            setTimeout(() => {
+                splash.style.display = 'none';
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
